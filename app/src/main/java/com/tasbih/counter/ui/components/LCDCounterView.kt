@@ -14,6 +14,9 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import java.util.Locale
 import com.tasbih.counter.data.LCDTheme
 
 @Composable
@@ -27,9 +30,11 @@ fun LCDCounterView(
     modifier: Modifier = Modifier
 ) {
     val formattedCount = when {
-        count >= 100000 -> "%06d".format(count.coerceAtMost(999999))
-        count >= 10000 -> "%05d".format(count)
-        else -> "%04d".format(count)
+        // Locale.US: always Western digits, matching the "$count / $goal" text below
+        // (the default locale would print Arabic-Indic digits on Arabic phones).
+        count >= 100000 -> String.format(Locale.US, "%06d", count.coerceAtMost(999999))
+        count >= 10000 -> String.format(Locale.US, "%05d", count)
+        else -> String.format(Locale.US, "%04d", count)
     }
     
     val progress = (count.toFloat() / goal.coerceAtLeast(1)).coerceIn(0f, 1f)
@@ -49,6 +54,9 @@ fun LCDCounterView(
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .semantics(mergeDescendants = true) {
+                contentDescription = "Count $count of goal $goal, $setsCompleted sets completed"
+            }
             .clip(RoundedCornerShape(16.dp))
             .padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally

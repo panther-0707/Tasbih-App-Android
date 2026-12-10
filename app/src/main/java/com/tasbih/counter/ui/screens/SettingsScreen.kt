@@ -128,7 +128,7 @@ fun SettingsScreen(
                                             }
                                         }
                                     },
-                                    enabled = customGoal.toIntOrNull()?.let { it > 0 } == true
+                                    enabled = customGoal.toIntOrNull()?.let { it in 1..999999 } == true
                                 ) {
                                     Text("Set", color = selectedTheme.accentColor)
                                 }

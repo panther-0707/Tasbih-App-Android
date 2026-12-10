@@ -1,7 +1,8 @@
 package com.tasbih.counter.ui.screens
 
 import android.content.Context
-import android.media.AudioManager
+import android.media.AudioAttributes
+import android.media.SoundPool
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -9,21 +10,26 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.tasbih.counter.R
 import com.tasbih.counter.data.*
 import com.tasbih.counter.ui.components.*
 import kotlinx.coroutines.launch
@@ -69,12 +75,13 @@ fun MainScreen(
     val backgroundColor = if (darkMode) Color.Black else Color(0xFFF5F5F5)
     val textColor = (if (darkMode) Color.White else Color.Black).let { if (shadeMode) it.shaded() else it }
     
-    var showGoalReached by remember { mutableStateOf(false) }
-    var showMenu by remember { mutableStateOf(false) }
-    var showSettings by remember { mutableStateOf(false) }
-    var showDhikrList by remember { mutableStateOf(false) }
-    var showThemes by remember { mutableStateOf(false) }
-    var showResetConfirmation by remember { mutableStateOf(false) }
+    // rememberSaveable: dialogs/sheets (and the pending "Goal reached" prompt) survive rotation
+    var showGoalReached by rememberSaveable { mutableStateOf(false) }
+    var showMenu by rememberSaveable { mutableStateOf(false) }
+    var showSettings by rememberSaveable { mutableStateOf(false) }
+    var showDhikrList by rememberSaveable { mutableStateOf(false) }
+    var showThemes by rememberSaveable { mutableStateOf(false) }
+    var showResetConfirmation by rememberSaveable { mutableStateOf(false) }
     
     fun vibrate(light: Boolean = true) {
         if (!vibrationEnabled) return
@@ -104,24 +111,36 @@ fun MainScreen(
         }
     }
     
+    // Bundled click sound (res/raw/tap_click.wav). Unlike AudioManager.playSoundEffect it
+    // keeps working when the phone's "touch sounds" setting is off, and it is loaded once
+    // instead of on every tap.
+    val soundPool = remember {
+        SoundPool.Builder()
+            .setMaxStreams(4)
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_GAME)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+            )
+            .build()
+    }
+    var clickSoundId by remember { mutableIntStateOf(0) }
+    DisposableEffect(soundPool) {
+        clickSoundId = soundPool.load(context, R.raw.tap_click, 1)
+        onDispose { soundPool.release() }
+    }
+
     fun playSound() {
-        if (!soundEnabled) return
-        try {
-            val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-            // Make sure sound effects are loaded
-            audioManager.loadSoundEffects()
-            // Use keyboard tap sound which is more reliable
-            audioManager.playSoundEffect(AudioManager.FX_KEYPRESS_STANDARD, 1.0f)
-        } catch (e: Exception) {
-            // Sound playback not available or failed
-        }
+        if (!soundEnabled || clickSoundId == 0) return
+        soundPool.play(clickSoundId, 1f, 1f, 1, 0, 1f)
     }
     
     fun handleTap() {
         playSound()
         vibrate(light = true)
         scope.launch {
-            val result = tasbihCounter.increment(count, todayCount, setsCompleted, goalCount, continueMode)
+            val result = tasbihCounter.increment(goalCount)
             if (result.goalReached) {
                 vibrate(light = false)
                 showGoalReached = true
@@ -132,7 +151,7 @@ fun MainScreen(
     fun handleBack() {
         if (count > 0) {
             vibrate(light = true)
-            scope.launch { tasbihCounter.decrement(count, todayCount) }
+            scope.launch { tasbihCounter.decrement() }
         }
     }
     
@@ -146,7 +165,7 @@ fun MainScreen(
         showResetConfirmation = false
     }
     
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(backgroundColor)
@@ -159,10 +178,21 @@ fun MainScreen(
                     )
                 } else Modifier
             )
+            // Keep content out from under the status bar / gesture bar / cutouts.
+            // (Applied after background + clickable, so those still cover the full screen.)
+            .safeDrawingPadding()
     ) {
+        // The column is at least as tall as the available space, so SpaceBetween spreads the
+        // sections exactly like the old weighted spacers did, but it scrolls instead of
+        // clipping when the screen is short (landscape, split-screen, large font size).
+        val minContentHeight = maxHeight
         Column(
-            modifier = Modifier.fillMaxSize(),
-            horizontalAlignment = Alignment.CenterHorizontally
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .heightIn(min = minContentHeight),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
             // Top bar
             Row(
@@ -216,8 +246,6 @@ fun MainScreen(
                 Spacer(modifier = Modifier.size(48.dp))
             }
             
-            Spacer(modifier = Modifier.weight(1f))
-            
             // LCD Counter
             LCDCounterView(
                 count = count,
@@ -228,8 +256,6 @@ fun MainScreen(
                 shadeMode = shadeMode,
                 modifier = Modifier.padding(horizontal = 16.dp)
             )
-            
-            Spacer(modifier = Modifier.weight(1f))
             
             // Control buttons
             Row(
@@ -261,8 +287,6 @@ fun MainScreen(
                     onClick = { handleReset() }
                 )
             }
-            
-            Spacer(modifier = Modifier.weight(1f))
             
             // Bottom nav
             Row(
@@ -349,6 +373,7 @@ fun MainScreen(
                 selectedDhikr = selectedDhikr,
                 count = count,
                 setsCompleted = setsCompleted,
+                todayCount = todayCount,
                 theme = selectedTheme,
                 onDismiss = { showMenu = false },
                 onChangeDhikr = { 
@@ -375,7 +400,11 @@ fun MainScreen(
             SettingsScreen(
                 appSettings = appSettings,
                 tasbihCounter = tasbihCounter,
-                onDismiss = { showSettings = false }
+                onDismiss = { showSettings = false },
+                onThemeClick = {
+                    showSettings = false
+                    showThemes = true
+                }
             )
         }
         
@@ -429,11 +458,14 @@ fun BottomNavButton(
     
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.clickable(
-            interactionSource = remember { MutableInteractionSource() },
-            indication = null,
-            onClick = onClick
-        )
+        modifier = Modifier
+            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                role = Role.Button,
+                onClick = onClick
+            )
     ) {
         Icon(
             imageVector = icon,
@@ -588,6 +620,7 @@ fun MenuBottomSheet(
     selectedDhikr: DhikrPhrase,
     count: Int,
     setsCompleted: Int,
+    todayCount: Int,
     theme: LCDTheme,
     onDismiss: () -> Unit,
     onChangeDhikr: () -> Unit,
@@ -669,6 +702,20 @@ fun MenuBottomSheet(
                     )
                     Text(
                         text = "Sets",
+                        color = Color.White.copy(alpha = 0.5f),
+                        fontSize = 12.sp
+                    )
+                }
+
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = "$todayCount",
+                        color = theme.accentColor,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "Today",
                         color = Color.White.copy(alpha = 0.5f),
                         fontSize = 12.sp
                     )

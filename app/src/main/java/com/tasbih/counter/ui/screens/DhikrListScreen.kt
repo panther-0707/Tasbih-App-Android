@@ -66,9 +66,7 @@ fun DhikrListScreen(
                 colors = ButtonDefaults.outlinedButtonColors(
                     contentColor = selectedTheme.accentColor
                 ),
-                border = ButtonDefaults.outlinedButtonBorder.copy(
-                    brush = androidx.compose.ui.graphics.SolidColor(selectedTheme.accentColor)
-                )
+                border = androidx.compose.foundation.BorderStroke(1.dp, selectedTheme.accentColor)
             ) {
                 Icon(Icons.Default.Add, contentDescription = null)
                 Spacer(modifier = Modifier.width(8.dp))
@@ -156,9 +154,9 @@ fun DhikrListScreen(
             onSave = { dhikr ->
                 scope.launch {
                     if (editingDhikr != null) {
-                        appSettings.updateCustomDhikr(dhikr, customDhikrs)
+                        appSettings.updateCustomDhikr(dhikr)
                     } else {
-                        appSettings.addCustomDhikr(dhikr, customDhikrs)
+                        appSettings.addCustomDhikr(dhikr)
                     }
                 }
                 showAddDialog = false
@@ -175,7 +173,7 @@ fun DhikrListScreen(
             text = { Text("This will permanently delete this custom dhikr.") },
             confirmButton = {
                 TextButton(onClick = {
-                    scope.launch { appSettings.deleteCustomDhikr(dhikr, customDhikrs) }
+                    scope.launch { appSettings.deleteCustomDhikr(dhikr) }
                     deleteConfirmDhikr = null
                 }) {
                     Text("Delete", color = Color(0xFFFF4444))

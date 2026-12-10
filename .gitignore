@@ -1,0 +1,26 @@
+# Gradle / build output
+.gradle/
+build/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Android Studio / IntelliJ (regenerated automatically when you open the project)
+.idea/
+*.iml
+
+# Machine-specific SDK path (Android Studio recreates this on every sync)
+local.properties
+
+# Release signing - NEVER commit these
+*.jks
+*.keystore
+keystore.properties
+
+# Built artifacts
+*.apk
+*.aab
+
+# OS files
+.DS_Store
+Thumbs.db

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and lower (auto backup). The app keeps everything in DataStore,
+     which lives in the app's files/datastore directory. -->
 <full-backup-content>
-    <include domain="sharedpref" path="."/>
-    <include domain="database" path="."/>
+    <include domain="file" path="datastore"/>
 </full-backup-content>

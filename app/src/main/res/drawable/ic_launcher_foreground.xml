@@ -3,6 +3,16 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+
+    <!-- Adaptive icons are masked to a circle/squircle: only the central 66dp
+         (of 108dp) is guaranteed visible. The bead ring was ~72dp wide, so scale
+         it down to sit inside the safe zone and re-centre it. -->
+    <group
+        android:pivotX="54"
+        android:pivotY="56"
+        android:scaleX="0.82"
+        android:scaleY="0.82"
+        android:translateY="-2">
     
     <!-- Tasbih beads in a circle - teal/cyan color matching logo -->
     <!-- Large beads around the circle -->
@@ -53,5 +63,6 @@
     <path
         android:fillColor="#4DD0E1"
         android:pathData="M54,40c-8.8,0 -16,7.2 -16,16s7.2,16 16,16c2.2,0 4.3,-0.4 6.2,-1.2c-5.5,-2.5 -9.2,-8 -9.2,-14.8s3.7,-12.3 9.2,-14.8c-1.9,-0.8 -4,-1.2 -6.2,-1.2z"/>
-        
+
+    </group>
 </vector>
