@@ -48,28 +48,13 @@ class TasbihCounter(private val context: Context) {
             val current = prefs[COUNT] ?: 0
             val sets = prefs[SETS_COMPLETED] ?: 0
             val inContinueMode = prefs[CONTINUE_MODE] ?: false
+            result = calculateIncrementResult(current, todayBase, sets, inContinueMode, goal)
 
-            if (current >= MAX_COUNT) {
-                // Display only has 6 digits: wrap around to zero.
-                prefs[COUNT] = 0
-                prefs[CONTINUE_MODE] = false
-                prefs[TODAY_DATE] = day
-                prefs[TODAY_COUNT] = todayBase
-                result = IncrementResult(0, todayBase, sets, false, false)
-            } else {
-                val newCount = current + 1
-                val newToday = todayBase + 1
-                // The goal is "reached" only at the moment the counter crosses it, so
-                // extra taps made before the dialog appears can't award extra sets.
-                val goalReached = !inContinueMode && current < goal && newCount >= goal
-                val newSets = if (goalReached) sets + 1 else sets
-
-                prefs[COUNT] = newCount
-                prefs[TODAY_DATE] = day
-                prefs[TODAY_COUNT] = newToday
-                prefs[SETS_COMPLETED] = newSets
-                result = IncrementResult(newCount, newToday, newSets, goalReached, inContinueMode)
-            }
+            prefs[COUNT] = result.count
+            prefs[TODAY_DATE] = day
+            prefs[TODAY_COUNT] = result.todayCount
+            prefs[SETS_COMPLETED] = result.sets
+            prefs[CONTINUE_MODE] = result.continueMode
         }
         return result
     }
@@ -124,3 +109,32 @@ data class IncrementResult(
     val goalReached: Boolean,
     val continueMode: Boolean
 )
+
+internal fun calculateIncrementResult(
+    current: Int,
+    todayCount: Int,
+    sets: Int,
+    continueMode: Boolean,
+    goal: Int
+): IncrementResult {
+    val newTodayCount = todayCount + 1
+    if (current >= TasbihCounter.MAX_COUNT) {
+        return IncrementResult(
+            count = 0,
+            todayCount = newTodayCount,
+            sets = sets,
+            goalReached = false,
+            continueMode = false
+        )
+    }
+
+    val newCount = current + 1
+    val goalReached = !continueMode && current < goal && newCount >= goal
+    return IncrementResult(
+        count = newCount,
+        todayCount = newTodayCount,
+        sets = if (goalReached) sets + 1 else sets,
+        goalReached = goalReached,
+        continueMode = continueMode
+    )
+}
